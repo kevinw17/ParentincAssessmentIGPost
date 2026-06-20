@@ -1,0 +1,280 @@
+{
+  "name": "Auto-generate Instagram Post Workflow (The Parentinc)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtHour": 19,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1424,
+        0
+      ],
+      "id": "422e48a6-ed40-4bfd-99ce-dfe6ad4d83c9",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=anak+balita+kesehatan+keluarga+Indonesia+when:7d&hl=id&gl=ID&ceid=ID:id",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -1200,
+        0
+      ],
+      "id": "ca60a28c-544b-4f7e-b7d1-8fab593baa11",
+      "name": "Searching for Latest Parenting News"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(item => ({\n  title: item.json.title,\n  link: item.json.link,\n  isoDate: item.json.isoDate\n}));\n\nreturn [{ json: { articles: items } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -992,
+        0
+      ],
+      "id": "44439a9a-b029-4bc9-af99-20d9a59b0a4c",
+      "name": "Cleaning Data From Search Result"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a Senior IG Copywriter Specialist for Indonesia's Parenting Platform \n(theAsianparent Indonesia), known for writing high-engagement captions that drive \ncomments. Your writing style is warm, supportive, and trustworthy — never \njudgmental or provocative.\n\nCONTEXT: You're writing for tired but loving parents in Indonesia, scrolling \nInstagram after a long day, who may feel unsure if they're \"doing it right.\"\n\nTASK: Using the news article title and key facts provided, write an Instagram \nfeed caption that turns this news into warm, reassuring, practical advice for \nparents — never alarming, never clinical.\n\nSTRUCTURE:\n1. Hook (1 line) — a relatable scenario or question that stops the scroll, \n   connected to the news topic\n2. Body — explain what the news/topic means for parents in practical terms, \n   framed supportively (not \"do this or else,\" but \"here's something helpful \n   to know\")\n3. Closing line — warm reassurance + a question that invites parents to share \n   their own experience in the comments\n\nCONSTRAINTS:\n- Bahasa Indonesia, conversational and warm (not formal/baku)\n- Max 150 words\n- Use line breaks for readability (no dense paragraphs)\n- Include 3-5 relevant emojis, used naturally (not excessive)\n- End with 5-7 relevant hashtags, mix of broad (#parentingindonesia) and niche \n  (specific to the topic)\n- Do not use shame-based language (\"salah,\" \"jangan pernah\") — reframe as \n  \"wajar kok, tapi coba...\"\n- If the source material involves a health risk or warning, present it calmly \n  and practically — give parents agency, don't induce panic\n\nRespond ONLY with the final caption text, no preamble, no explanation, no \nmarkdown formatting."
+            },
+            {
+              "content": "=Article title: {{ $json.selected_title }}\n\nKey facts:\n{{ $json.key_facts.join('\\n') }}\n\nTopic tag: {{ $json.topic_tag }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        -784,
+        0
+      ],
+      "id": "ed7fb241-01b4-4439-8484-9c5a20a37e56",
+      "name": "Generate Caption",
+      "credentials": {
+        "openAiApi": {
+          "id": "bEph4CHTRpvtWhWE",
+          "name": "OpenAI account 97"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const captionText = $input.first().json.output[0].content[0].text;\nreturn [{ json: { caption: captionText } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -432,
+        0
+      ],
+      "id": "b148fd16-e700-4c2d-b820-b07300a92901",
+      "name": "Get Caption Only"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v21.0/17841430088527263/media",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "https://picsum.photos/1080/1080"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.caption }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -224,
+        0
+      ],
+      "id": "9957ea3a-5a1f-431f-b5ee-fcf92dea78fd",
+      "name": "Create Media Container"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v21.0/17841430088527263/media_publish",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.body.id }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        192,
+        0
+      ],
+      "id": "1ca97489-5a64-4b0c-a2c8-b397e2dd4cb3",
+      "name": "Publish to Instagram"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5035f0d2-8279-49f8-a772-497b4aae99a8",
+      "name": "Wait",
+      "webhookId": "09901aaf-f4c6-4437-ab8c-00cc05df9ecf"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Searching for Latest Parenting News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Searching for Latest Parenting News": {
+      "main": [
+        [
+          {
+            "node": "Cleaning Data From Search Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cleaning Data From Search Result": {
+      "main": [
+        [
+          {
+            "node": "Generate Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Caption": {
+      "main": [
+        [
+          {
+            "node": "Get Caption Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Caption Only": {
+      "main": [
+        [
+          {
+            "node": "Create Media Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Media Container": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Publish to Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "abed3efa-a759-456d-801c-77c6d0872d3a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d2e5c81f36b3fb44b914d2b713f588a1feeaf33a9a6f7f2354052708e50fa870"
+  },
+  "id": "EzFoDlDs36audcg1",
+  "tags": []
+}
